@@ -1,123 +1,254 @@
 import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import "./Dealers.css";
 import "../assets/style.css";
 import Header from '../Header/Header';
 
-
 const PostReview = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
   const [dealer, setDealer] = useState({});
+  const [name, setName] = useState(() => {
+    const first = sessionStorage.getItem("firstname") || "";
+    const last = sessionStorage.getItem("lastname") || "";
+    return `${first} ${last}`.trim() ||
+      sessionStorage.getItem("username") || "";
+  });
   const [review, setReview] = useState("");
-  const [model, setModel] = useState();
+  const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [date, setDate] = useState("");
+  const [purchase, setPurchase] = useState("true");
   const [carmodels, setCarmodels] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
 
-  let curr_url = window.location.href;
-  let root_url = curr_url.substring(0,curr_url.indexOf("postreview"));
-  let params = useParams();
-  let id =params.id;
-  let dealer_url = root_url+`djangoapp/dealer/${id}`;
-  let review_url = root_url+`djangoapp/add_review`;
-  let carmodels_url = root_url+`djangoapp/get_cars`;
+  useEffect(() => {
+    const rootUrl = window.location.origin;
 
-  const postreview = async ()=>{
-    let name = sessionStorage.getItem("firstname")+" "+sessionStorage.getItem("lastname");
-    //If the first and second name are stores as null, use the username
-    if(name.includes("null")) {
-      name = sessionStorage.getItem("username");
-    }
-    if(!model || review === "" || date === "" || year === "" || model === "") {
-      alert("All details are mandatory")
+    const loadData = async () => {
+      try {
+        const [dealerResponse, carsResponse] = await Promise.all([
+          fetch(`${rootUrl}/djangoapp/dealer/${id}`),
+          fetch(`${rootUrl}/djangoapp/get_cars`)
+        ]);
+
+        const dealerData = await dealerResponse.json();
+        const carsData = await carsResponse.json();
+
+        if (dealerData.status === 200 && dealerData.dealer.length > 0) {
+          setDealer(dealerData.dealer[0]);
+        }
+
+        if (Array.isArray(carsData.CarModels)) {
+          setCarmodels(carsData.CarModels);
+        }
+      } catch (error) {
+        console.error("Unable to load form data:", error);
+        alert("Unable to load dealership or car details.");
+      }
+    };
+
+    loadData();
+  }, [id]);
+
+  const postreview = async () => {
+    if (
+      !name.trim() ||
+      !review.trim() ||
+      !model ||
+      !date ||
+      !year ||
+      !purchase
+    ) {
+      alert("Please complete all fields before submitting.");
       return;
     }
 
-    let model_split = model.split(" ");
-    let make_chosen = model_split[0];
-    let model_chosen = model_split[1];
+    const selectedCar = carmodels.find(
+      car => `${car.CarMake}|||${car.CarModel}` === model
+    );
 
-    let jsoninput = JSON.stringify({
-      "name": name,
-      "dealership": id,
-      "review": review,
-      "purchase": true,
-      "purchase_date": date,
-      "car_make": make_chosen,
-      "car_model": model_chosen,
-      "car_year": year,
-    });
-
-    console.log(jsoninput);
-    const res = await fetch(review_url, {
-      method: "POST",
-      headers: {
-          "Content-Type": "application/json",
-      },
-      body: jsoninput,
-  });
-
-  const json = await res.json();
-  if (json.status === 200) {
-      window.location.href = window.location.origin+"/dealer/"+id;
-  }
-
-  }
-  const get_dealer = async ()=>{
-    const res = await fetch(dealer_url, {
-      method: "GET"
-    });
-    const retobj = await res.json();
-    
-    if(retobj.status === 200) {
-      let dealerobjs = Array.from(retobj.dealer)
-      if(dealerobjs.length > 0)
-        setDealer(dealerobjs[0])
+    if (!selectedCar) {
+      alert("Please select a valid car model.");
+      return;
     }
-  }
 
-  const get_cars = async ()=>{
-    const res = await fetch(carmodels_url, {
-      method: "GET"
-    });
-    const retobj = await res.json();
-    
-    let carmodelsarr = Array.from(retobj.CarModels)
-    setCarmodels(carmodelsarr)
-  }
-  useEffect(() => {
-    get_dealer();
-    get_cars();
-  },[]);
+    const carYear = Number(year);
 
+    if (!Number.isInteger(carYear) || carYear < 2015 || carYear > 2023) {
+      alert("Please enter a car year between 2015 and 2023.");
+      return;
+    }
+
+    const reviewData = {
+      name: name.trim(),
+      dealership: Number(id),
+      review: review.trim(),
+      purchase: purchase === "true",
+      purchase_date: date,
+      car_make: selectedCar.CarMake,
+      car_model: selectedCar.CarModel,
+      car_year: carYear
+    };
+
+    setSubmitting(true);
+
+    try {
+      const response = await fetch(
+        `${window.location.origin}/djangoapp/add_review`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(reviewData)
+        }
+      );
+
+      const result = await response.json();
+
+      if (response.ok && result.status === 200) {
+        alert("Review submitted successfully!");
+        navigate(`/dealer/${id}`);
+      } else {
+        alert(result.error || "Unable to submit your review.");
+      }
+    } catch (error) {
+      console.error("Review submission failed:", error);
+      alert("A network error occurred. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
-    <div>
-      <Header/>
-      <div  style={{margin:"5%"}}>
-      <h1 style={{color:"darkblue"}}>{dealer.full_name}</h1>
-      <textarea id='review' cols='50' rows='7' onChange={(e) => setReview(e.target.value)}></textarea>
-      <div className='input_field'>
-      Purchase Date <input type="date" onChange={(e) => setDate(e.target.value)}/>
-      </div>
-      <div className='input_field'>
-      Car Make 
-      <select name="cars" id="cars" onChange={(e) => setModel(e.target.value)}>
-      <option value="" selected disabled hidden>Choose Car Make and Model</option>
-      {carmodels.map(carmodel => (
-          <option value={carmodel.CarMake+" "+carmodel.CarModel}>{carmodel.CarMake} {carmodel.CarModel}</option>
-      ))}
-      </select>        
-      </div >
+    <div className="review-page">
+      <Header />
 
-      <div className='input_field'>
-      Car Year <input type="int" onChange={(e) => setYear(e.target.value)} max={2023} min={2015}/>
-      </div>
+      <main className="review-container">
+        <div className="review-heading">
+          <span className="review-eyebrow">SHARE YOUR EXPERIENCE</span>
+          <h1>Write a Review</h1>
+          <p>
+            Tell others about your experience at{" "}
+            <strong>{dealer.full_name || "this dealership"}</strong>.
+          </p>
+        </div>
 
-      <div>
-      <button className='postreview' onClick={postreview}>Post Review</button>
-      </div>
+        <section className="review-form-card">
+          <div className="review-form">
+            <div className="review-form-group">
+              <label htmlFor="reviewer-name">Your Name</label>
+              <input
+                id="reviewer-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter your name"
+                required
+              />
+            </div>
+
+            <div className="review-form-group">
+              <label htmlFor="review">Your Review</label>
+              <textarea
+                id="review"
+                rows="6"
+                value={review}
+                onChange={(e) => setReview(e.target.value)}
+                placeholder="Share your experience with this dealership..."
+                required
+              />
+            </div>
+
+            <div className="review-form-group">
+              <label>Did you purchase a vehicle from this dealership?</label>
+              <div className="purchase-options">
+                <label>
+                  <input
+                    type="radio"
+                    name="purchase"
+                    value="true"
+                    checked={purchase === "true"}
+                    onChange={(e) => setPurchase(e.target.value)}
+                  />
+                  Yes
+                </label>
+
+                <label>
+                  <input
+                    type="radio"
+                    name="purchase"
+                    value="false"
+                    checked={purchase === "false"}
+                    onChange={(e) => setPurchase(e.target.value)}
+                  />
+                  No
+                </label>
+              </div>
+            </div>
+
+            <div className="review-form-grid">
+              <div className="review-form-group">
+                <label htmlFor="purchase-date">Purchase Date</label>
+                <input
+                  id="purchase-date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="review-form-group">
+                <label htmlFor="car-model">Car Make and Model</label>
+                <select
+                  id="car-model"
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  required
+                >
+                  <option value="">Choose a car</option>
+                  {carmodels.map((car, index) => (
+                    <option
+                      key={`${car.CarMake}-${car.CarModel}-${index}`}
+                      value={`${car.CarMake}|||${car.CarModel}`}
+                    >
+                      {car.CarMake} {car.CarModel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="review-form-group">
+                <label htmlFor="car-year">Car Year</label>
+                <input
+                  id="car-year"
+                  type="number"
+                  value={year}
+                  onChange={(e) => setYear(e.target.value)}
+                  placeholder="2015–2023"
+                  min="2015"
+                  max="2023"
+                  required
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="review-submit-button"
+              onClick={postreview}
+              disabled={submitting}
+            >
+              {submitting ? "Submitting..." : "Submit Review"}
+            </button>
+          </div>
+        </section>
+      </main>
     </div>
-    </div>
-  )
-}
-export default PostReview
+  );
+};
+
+export default PostReview;
