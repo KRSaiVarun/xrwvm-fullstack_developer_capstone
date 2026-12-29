@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
-from djangoapp.models import CarMake, CarModel
+from djangoapp.models import CarModel
 from djangoapp.restapis import (
     get_request,
     analyze_review_sentiments,
@@ -61,13 +61,19 @@ def registration(request):
         password = data.get("password", "")
 
         if not all([first_name, last_name, username, email, password]):
-            return JsonResponse({"error": "All fields are required"}, status=400)
+            return JsonResponse(
+                {"error": "All fields are required"}, status=400
+            )
 
         if User.objects.filter(username=username).exists():
-            return JsonResponse({"error": "Username already exists"}, status=409)
+            return JsonResponse(
+                {"error": "Username already exists"}, status=409
+            )
 
         if User.objects.filter(email=email).exists():
-            return JsonResponse({"error": "Email already exists"}, status=409)
+            return JsonResponse(
+                {"error": "Email already exists"}, status=409
+            )
 
         user = User.objects.create_user(
             username=username,

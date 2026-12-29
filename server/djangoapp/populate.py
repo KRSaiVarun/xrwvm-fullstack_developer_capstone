@@ -4,7 +4,9 @@ from djangoapp.models import CarMake, CarModel
 def initiate():
     car_data = {
         "Toyota": {
-            "description": "Japanese automobile manufacturer known for reliability.",
+            "description": (
+                "Japanese automobile manufacturer known for reliability."
+            ),
             "models": [
                 ("Corolla", "SEDAN", 2020),
                 ("Camry", "SEDAN", 2022),
@@ -13,7 +15,10 @@ def initiate():
             ]
         },
         "Honda": {
-            "description": "Japanese automobile manufacturer known for efficient vehicles.",
+            "description": (
+                "Japanese automobile manufacturer known for "
+                "efficient vehicles."
+            ),
             "models": [
                 ("Civic", "SEDAN", 2020),
                 ("Accord", "SEDAN", 2022),

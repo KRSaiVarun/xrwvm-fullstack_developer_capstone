@@ -14,8 +14,14 @@ urlpatterns = [
     path('', TemplateView.as_view(template_name='Home.html'), name='home'),
 
     # Static information pages
-    path('about/', TemplateView.as_view(template_name='About.html'), name='about'),
-    path('contact/', TemplateView.as_view(template_name='Contact.html'), name='contact'),
+    path(
+        'about/', TemplateView.as_view(template_name='About.html'),
+        name='about'
+    ),
+    path(
+        'contact/', TemplateView.as_view(template_name='Contact.html'),
+        name='contact'
+    ),
 
     # React application routes
     path('dealers', react_app, name='dealers'),
